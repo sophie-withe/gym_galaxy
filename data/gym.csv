@@ -3,7 +3,7 @@ session,day,date,time,busyness,waitingTime,workoutFocus,energy,duration,pr
 2,Tuesday,2026-09-29,13:18,2,11,pull,3,79,4
 3,Wednesday,2026-09-30,13:42,2,14,legs,2,49,1
 4,Friday,2026-10-02,19:23,2,12,legs,2,53,3
-5,Saturday,2026-10-03,15:25,1,2,pull,3,53,3
+5,Sunday,2026-10-03,15:25,1,2,pull,3,53,3
 6,Monday,2026-10-05,12:47,2,12,pull,1,52,2
 7,Tuesday,2026-10-06,21:36,1,5,push,2,89,5
 8,Wednesday,2026-10-07,17:45,3,15,legs,1,67,2 
@@ -17,8 +17,8 @@ session,day,date,time,busyness,waitingTime,workoutFocus,energy,duration,pr
 16,Monday,2026-10-19,12:38,2,7,push,1,87,0
 17,Tuesday,2026-10-20,13:29,1,0,legs,3,102,5
 18,Wednesday,2026-10-21,15:46,2,11,pull,3,82,1
-19,Friday,2026-10-23,14:52,2,9,legs,2,72,1
-20,Saturday,2026-10-24,15:24,3,21,pull,1,57,0
+19,Saturday,2026-10-23,14:52,2,9,legs,2,72,1
+20,Sunday,2026-10-24,15:24,3,21,pull,1,57,0
 21,Monday,2026-10-26,12:52,2,9,push,3,92,2
 22,Tuesday,2026-10-27,13:48,1,0,pull,3,82,2
 23,Thursday,2026-10-29,16:15,3,23,legs,1,96,1
