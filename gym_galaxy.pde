@@ -1,19 +1,11 @@
 Table gymData;
-
-float[] planetX;
-float[] planetY;
-float[] planetSize;
-int[] planetColours;
-int[] sessionNumbers;
-
+ArrayList<Session> sessions = new ArrayList<Session>();
 int[] ringRadii;
-int[] weekNumbers;
 
 void setup()
 {
   size(800, 800);
 
-  // Loads gym data
   gymData = loadTable("gym.csv", "header");
 
   if (gymData == null)
@@ -23,33 +15,38 @@ void setup()
     return;
   }
 
-  println("Loaded " + gymData.getRowCount() + " gym sessions");
+  // Create one Session object per row that has real data
+  for (TableRow row : gymData.rows())
+  {
+    String dur = row.getString("duration");
 
-  int totalSessions = gymData.getRowCount();
+    // Skip blank rows so empty sessions don't become planets
+    if (dur == null || dur.equals(""))
+    {
+      continue;
+    }
 
-  // Creates arrays to store planet information
-  planetX = new float[totalSessions];
-  planetY = new float[totalSessions];
-  planetSize = new float[totalSessions];
-  planetColours = new int[totalSessions];
-  sessionNumbers = new int[totalSessions];
-  weekNumbers = new int[totalSessions];
+    sessions.add(new Session(row));
+  }
 
-  // Calculates positions in date order
+  println("Loaded " + sessions.size() + " gym sessions");
+
   placePlanets();
 }
+
+
+
 
 void draw()
 {
   background(15, 18, 35);
 
-  // Draws title
   fill(255);
   textSize(24);
-  textAlign(CENTER);
+  textAlign(LEFT, TOP);
   text("Gym Galaxy", width / 2, 40);
 
-  // Draws the orbital rings
+  // Orbital rings
   noFill();
   stroke(65, 75, 105);
   strokeWeight(1);
@@ -59,48 +56,192 @@ void draw()
     circle(width / 2, height / 2, ringRadii[i] * 2);
   }
 
-  // Draws sun in the centre
   drawSun();
 
-  // Draws all planets
-  for (int i = 0; i < gymData.getRowCount(); i++)
+  // Each object draws itself
+  for (Session s : sessions)
   {
-    if (planetSize[i] == 0)
-    {
-      continue;
-    }
+    s.display();
+  }
 
+  // Hover labels go last so they sit on top
+  for (Session s : sessions)
+  {
+    if (s.isHovered())
+    {
+      s.displayLabel();
+    }
+  }
+}
+
+
+
+class Session
+{
+  int number;
+  int week;
+  int duration;
+  String day;
+  String date;
+  float x, y, size;
+  color col;
+
+  Session(TableRow row)
+  {
+    number = row.getInt("session");
+    day = row.getString("day");
+    date = row.getString("date");
+    duration = row.getInt("duration");
+    col = dayColour(day);
+  }
+
+  void display()
+  {
     noStroke();
-    fill(planetColours[i]);
-    circle(planetX[i], planetY[i], planetSize[i]);
+    fill(col);
+    circle(x, y, size);
   }
 
-  // Displays session number only when hovering over a planet
-  for (int i = 0; i < gymData.getRowCount(); i++)
+  boolean isHovered()
   {
-    if (planetSize[i] == 0)
+    return dist(mouseX, mouseY, x, y) <= size / 2;
+  }
+
+  void displayLabel()
+  {
+    rectMode(CENTER);
+    fill(15, 18, 35);
+    noStroke();
+    rect(x, y - size / 2 - 18, 100, 24, 6);
+
+    fill(255);
+    textSize(14);
+    textAlign(CENTER, CENTER);
+    text("Session " + number, x, y - size / 2 - 18);
+  }
+}
+
+
+
+
+void placePlanets()
+{
+  // Sort sessions by date
+  for (int i = 1; i < sessions.size(); i++)
+  {
+    Session current = sessions.get(i);
+    int j = i - 1;
+
+    while (j >= 0 && sessions.get(j).date.compareTo(current.date) > 0)
     {
-      continue;
+      sessions.set(j + 1, sessions.get(j));
+      j--;
     }
 
-    float distanceFromMouse = dist(mouseX, mouseY, planetX[i], planetY[i]);
+    sessions.set(j + 1, current);
+  }
 
-    if (distanceFromMouse <= planetSize[i] / 2)
+  // Work out each session's week number
+  String firstDate = sessions.get(0).date;
+  int totalWeeks = 1;
+
+  for (Session s : sessions)
+  {
+    s.week = daysBetween(firstDate, s.date) / 7 + 1;
+    totalWeeks = max(totalWeeks, s.week);
+  }
+
+  // Find the busiest week: every ring gets this many slots
+  int slots = 1;
+
+  for (int week = 1; week <= totalWeeks; week++)
+  {
+    int count = 0;
+
+    for (Session s : sessions)
     {
-      // Draws a dark background behind the label
-      fill(15, 18, 35);
-      noStroke();
-      rectMode(CENTER);
-      rect(planetX[i], planetY[i] - planetSize[i] / 2 - 18, 100, 24, 6);
+      if (s.week == week)
+      {
+        count++;
+      }
+    }
 
-      // Draws the session number
-      fill(255);
-      textSize(14);
-      textAlign(CENTER, CENTER);
+    slots = max(slots, count);
+  }
 
-      text("Session " + sessionNumbers[i], planetX[i], planetY[i] - planetSize[i] / 2 - 18);
+  // Ring layout scaled to fit the canvas
+  float innerRadius = 75;
+  float maxPlanet = 34;
+  float outerRadius = min(width, height) / 2 - maxPlanet / 2 - 12;
+  float spacing = (outerRadius - innerRadius) / max(1, totalWeeks - 1);
+
+  // Planets never get bigger than the gap between rings
+  float biggest = min(maxPlanet, spacing);
+  float smallest = biggest * 0.45;
+
+  ringRadii = new int[totalWeeks];
+
+  for (int i = 0; i < totalWeeks; i++)
+  {
+    ringRadii[i] = round(innerRadius + i * spacing);
+  }
+
+  // Size every planet by duration
+  for (Session s : sessions)
+  {
+    s.size = constrain(map(s.duration, 30, 120, smallest, biggest), smallest, biggest);
+  }
+
+  // Place planets: same slot spacing on every ring, every second ring shifted by half a slot
+  for (int week = 1; week <= totalWeeks; week++)
+  {
+    int slot = 0;
+
+    for (Session s : sessions)
+    {
+      if (s.week == week)
+      {
+        float angleOffset = 0;
+
+        if (week % 2 == 0)
+        {
+          angleOffset = PI / slots;   // half a slot
+        }
+
+        float angle = -HALF_PI + TWO_PI * slot / slots + angleOffset;
+        float radius = ringRadii[week - 1];
+
+        s.x = width / 2 + cos(angle) * radius;
+        s.y = height / 2 + sin(angle) * radius;
+
+        slot++;
+      }
     }
   }
+}
+
+
+
+// Replaces the long date maths inside your old loop
+int daysBetween(String firstDate, String currentDate)
+{
+  String[] a = split(firstDate, '-');
+  String[] b = split(currentDate, '-');
+
+  int firstYear = int(a[0]);
+  int currentYear = int(b[0]);
+
+  int diff = 0;
+
+  for (int year = firstYear; year < currentYear; year++)
+  {
+    diff += isLeapYear(year) ? 366 : 365;
+  }
+
+  diff += dayOfYear(currentYear, int(b[1]), int(b[2]))
+        - dayOfYear(firstYear, int(a[1]), int(a[2]));
+
+  return diff;
 }
 
 // Draws a glowing sun
@@ -125,142 +266,6 @@ void drawSun()
   // Bright centre
   fill(255, 245, 180);
   circle(width / 2, height / 2, 25);
-}
-
-// Calculates planet positions in chronological order
-void placePlanets()
-{
-  int totalSessions = gymData.getRowCount();
-
-  // Copies the sessions into an array
-  TableRow[] sortedSessions = new TableRow[totalSessions];
-
-  for (int i = 0; i < totalSessions; i++)
-  {
-    sortedSessions[i] = gymData.getRow(i);
-  }
-
-  // Sorts sessions by date earliest to latest
-  for (int i = 1; i < totalSessions; i++)
-  {
-    TableRow current = sortedSessions[i];
-    String currentDate = current.getString("date");
-
-    int j = i - 1;
-
-    while (j >= 0 && sortedSessions[j].getString("date").compareTo(currentDate) > 0)
-    {
-      sortedSessions[j + 1] = sortedSessions[j];
-      j--;
-    }
-
-    sortedSessions[j + 1] = current;
-  }
-
-  // Finds the first and last dates
-  String firstDate = sortedSessions[0].getString("date");
-
-  // Calculates the week number for every session
-  int[] sessionWeeks = new int[totalSessions];
-
-  int totalWeeks = 1;
-
-  for (int i = 0; i < totalSessions; i++)
-  {
-    String currentDate = sortedSessions[i].getString("date");
-
-    // Extracts the date into year, month and day
-    String[] firstParts = split(firstDate, '-');
-    String[] currentParts = split(currentDate, '-');
-
-    int firstDay = dayOfYear(int(firstParts[0]), int(firstParts[1]), int(firstParts[2]));
-
-    int currentDay = dayOfYear(int(currentParts[0]), int(currentParts[1]), int(currentParts[2]));
-
-    int firstYear = int(firstParts[0]);
-    int currentYear = int(currentParts[0]);
-
-    int daysDifference = 0;
-
-    // Calculates days between dates, including year changes
-    for (int year = firstYear; year < currentYear; year++)
-    {
-      daysDifference += isLeapYear(year) ? 366 : 365;
-    }
-
-    daysDifference += currentDay - firstDay;
-
-    // Groups sessions into 7-day weeks
-    sessionWeeks[i] = daysDifference / 7 + 1;
-
-    totalWeeks = max(totalWeeks, sessionWeeks[i]);
-  }
-
-  // Creates one orbital ring for every week
-  ringRadii = new int[totalWeeks];
-
-  for (int i = 0; i < totalWeeks; i++)
-  {
-    ringRadii[i] = 65 + i * 40;
-  }
-
-  // Places planets on their corresponding weekly rings
-  for (int week = 1; week <= totalWeeks; week++)
-  {
-    int planetsThisWeek = 0;
-
-    // Counts sessions in this week
-    for (int i = 0; i < totalSessions; i++)
-    {
-      if (sessionWeeks[i] == week)
-      {
-        planetsThisWeek++;
-      }
-    }
-
-    int planetPosition = 0;
-
-    // Places each session around its weekly ring
-    for (int i = 0; i < totalSessions; i++)
-    {
-      if (sessionWeeks[i] == week)
-      {
-        TableRow session = sortedSessions[i];
-
-        int sessionNumber = session.getInt("session");
-        String day = session.getString("day");
-        int duration = session.getInt("duration");
-
-        sessionNumbers[i] = sessionNumber;
-        planetColours[i] = dayColour(day);
-        weekNumbers[i] = week;
-
-        // Longer workouts produce larger planets
-        planetSize[i] = map(duration, 30, 120, 25, 70);
-        planetSize[i] = constrain(planetSize[i], 25, 70);
-
-        // Alternates the starting angle of each weekly orbit
-        float angleOffset = 0;
-
-        // Every other week is rotated to create a checkerboard pattern
-        if (week % 2 == 0)
-        {
-          angleOffset = PI / planetsThisWeek;
-        }
-
-        // Spreads planets evenly around their weekly orbit
-        float angle = -HALF_PI + TWO_PI * planetPosition / planetsThisWeek + angleOffset;
-
-        float radius = ringRadii[week - 1];
-
-        // Calculates position relative to the sun
-        planetX[i] = width / 2 + cos(angle) * radius;
-        planetY[i] = height / 2 + sin(angle) * radius;
-
-        planetPosition++;
-      }
-    }
-  }
 }
 
 
