@@ -1,6 +1,13 @@
+// Using data from July 2026 as I was already recording this for each workout to track my progress
+
 Table gymData;
 ArrayList<Session> sessions = new ArrayList<Session>();
 int[] ringRadii;
+
+Session selected = null;
+float bigSize = 0;
+
+
 
 void setup()
 {
@@ -36,15 +43,11 @@ void setup()
 
 
 
-
 void draw()
 {
   background(15, 18, 35);
 
   fill(255);
-  textSize(24);
-  textAlign(LEFT, TOP);
-  text("Gym Galaxy", width / 2, 40);
 
   // Orbital rings
   noFill();
@@ -64,63 +67,23 @@ void draw()
     s.display();
   }
 
-  // Hover labels go last so they sit on top
-  for (Session s : sessions)
+  // Hover labels go last so they sit on top (not while zoomed in)
+  if (selected == null)
   {
-    if (s.isHovered())
+    for (Session s : sessions)
     {
-      s.displayLabel();
+      if (s.isHovered())
+      {
+        s.displayLabel();
+      }
     }
   }
-}
-
-
-
-class Session
-{
-  int number;
-  int week;
-  int duration;
-  String day;
-  String date;
-  float x, y, size;
-  color col;
-
-  Session(TableRow row)
+  else
   {
-    number = row.getInt("session");
-    day = row.getString("day");
-    date = row.getString("date");
-    duration = row.getInt("duration");
-    col = dayColour(day);
-  }
-
-  void display()
-  {
-    noStroke();
-    fill(col);
-    circle(x, y, size);
-  }
-
-  boolean isHovered()
-  {
-    return dist(mouseX, mouseY, x, y) <= size / 2;
-  }
-
-  void displayLabel()
-  {
-    rectMode(CENTER);
-    fill(15, 18, 35);
-    noStroke();
-    rect(x, y - size / 2 - 18, 100, 24, 6);
-
-    fill(255);
-    textSize(14);
-    textAlign(CENTER, CENTER);
-    text("Session " + number, x, y - size / 2 - 18);
+    bigSize = lerp(bigSize, 640, 0.15);   // grow smoothly
+    selected.displayDetail();
   }
 }
-
 
 
 
@@ -195,20 +158,27 @@ void placePlanets()
   // Place planets: same slot spacing on every ring, every second ring shifted by half a slot
   for (int week = 1; week <= totalWeeks; week++)
   {
+    // How many sessions are on this ring?
+    int count = 0;
+
+    for (Session s : sessions)
+    {
+      if (s.week == week)
+      {
+        count++;
+      }
+    }
+
+    float gap = TWO_PI / count;
+    float angleOffset = week * gap * 0.382;
+
     int slot = 0;
 
     for (Session s : sessions)
     {
       if (s.week == week)
       {
-        float angleOffset = 0;
-
-        if (week % 2 == 0)
-        {
-          angleOffset = PI / slots;   // half a slot
-        }
-
-        float angle = -HALF_PI + TWO_PI * slot / slots + angleOffset;
+        float angle = -HALF_PI + gap * slot + angleOffset;
         float radius = ringRadii[week - 1];
 
         s.x = width / 2 + cos(angle) * radius;
@@ -217,6 +187,36 @@ void placePlanets()
         slot++;
       }
     }
+  }
+}
+
+
+
+// Click a planet to zoom in on it
+void mousePressed()
+{
+  if (selected != null) return;
+  
+  for (Session s : sessions)
+  {
+    if (s.isHovered())
+    {
+      selected = s;
+      bigSize = s.size;
+      break;
+    }
+  }
+}
+
+
+
+// ESC returns to the galaxy
+void keyPressed()
+{
+  if (key == ESC)
+  {
+    key = 0;
+    selected = null;
   }
 }
 
@@ -238,11 +238,12 @@ int daysBetween(String firstDate, String currentDate)
     diff += isLeapYear(year) ? 366 : 365;
   }
 
-  diff += dayOfYear(currentYear, int(b[1]), int(b[2]))
-        - dayOfYear(firstYear, int(a[1]), int(a[2]));
+  diff += dayOfYear(currentYear, int(b[1]), int(b[2])) - dayOfYear(firstYear, int(a[1]), int(a[2]));
 
   return diff;
 }
+
+
 
 // Draws a glowing sun
 void drawSun()
@@ -269,6 +270,7 @@ void drawSun()
 }
 
 
+
 // Calculates day number within a year
 int dayOfYear(int year, int month, int day)
 {
@@ -290,11 +292,14 @@ int dayOfYear(int year, int month, int day)
 }
 
 
+
 // Checks whether a year is a leap year
 boolean isLeapYear(int year)
 {
   return year % 400 == 0 || (year % 4 == 0 && year % 100 != 0);
 }
+
+
 
 // Gives each day its own colour
 color dayColour(String day)
