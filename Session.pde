@@ -22,7 +22,7 @@ class Session
     busyness = row.getInt("busyness");
     waitingTime = row.getInt("waitingTime");
     energy = row.getInt("energy");
-    pr = int(trim(row.getString("pr")));   // trim: row 8 has a stray space after its value
+    pr = int(trim(row.getString("pr")));
     col = dayColour(day);
   }
 
